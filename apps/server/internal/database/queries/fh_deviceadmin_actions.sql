@@ -41,3 +41,26 @@ insert into outbox_events(project_id,team_id,event_id,event_type,aggregate_type,
 SELECT to_jsonb(r) FROM (
 select action_kind as action,status,attempt_count as "attemptCount",last_error_code as "lastErrorCode",result_json as result,result_envelope_json as "resultEnvelope" from connector_device_admin_jobs where id=sqlc.arg(p1)::uuid and project_id=sqlc.arg(p2) and connector_instance_id=sqlc.arg(p3)
 ) r;
+
+-- name: FHDeviceAdminExpireAccepted :execrows
+update connector_jobs
+set status='blocked', last_error_code='result_confirmation_timeout',
+    unknown_at=now(), completed_at=now(), updated_at=now(),
+    result_json=result_json || jsonb_build_object('confirmationTimedOutAt',now())
+where job_type='device-admin' and status='accepted'
+  and action_kind in ('rtk-calibrate','relay-pair','active-project-update')
+  and updated_at <= now()-interval '15 minutes';
+
+-- name: FHDeviceAdminConfirm :execrows
+update connector_jobs
+set status=sqlc.arg(outcome)::text,
+    last_error_code=case when sqlc.arg(outcome)::text='failed' then 'operator_confirmed_failure' end,
+    unknown_at=null, completed_at=now(), updated_at=now(),
+    result_json=result_json || jsonb_build_object(
+        'final',true,'confirmationSource','operator','confirmedByUserId',sqlc.arg(actor_user_id)::int,
+        'confirmedAt',now(),'confirmationNote',sqlc.arg(note)::text
+    )
+where job_type='device-admin' and project_id=sqlc.arg(project_id) and team_id=sqlc.arg(team_id)
+  and connector_instance_id=sqlc.arg(connector_instance_id) and id=sqlc.arg(id)::uuid
+  and action_kind in ('rtk-calibrate','relay-pair','active-project-update')
+  and (status='accepted' or (status='blocked' and last_error_code='result_confirmation_timeout'));

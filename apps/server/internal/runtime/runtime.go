@@ -449,6 +449,11 @@ func New(database *sql.DB, workerConfig config.Config, logger *slog.Logger) (*Ru
 		func(ctx context.Context) error {
 			return djiCommandDispatcher.RunTimeoutReconciler(ctx, database, time.Second)
 		},
+		func(ctx context.Context) error {
+			return flighthub.RunDeviceAdminResultExpiry(ctx, database, func(_ error) {
+				logger.Warn("FlightHub device admin result expiry degraded")
+			})
+		},
 	}
 	if flightHubScheduler != nil {
 		tasks = append(tasks, flightHubScheduler.Run)
