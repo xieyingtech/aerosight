@@ -100,7 +100,8 @@ func (s *Server) fhControlledOperations(c *gin.Context) {
 		fail()
 		return
 	}
-	c.JSON(200, gin.H{"actions": actions, "jobs": jobs})
+	canConfirmDeviceAdmin := (a.Role == "owner" || a.Role == "admin") && effectivePermissions(a.Role, a.Permissions)["device:configure"]
+	c.JSON(200, gin.H{"actions": actions, "jobs": jobs, "canConfirmDeviceAdmin": canConfirmDeviceAdmin})
 }
 func decodeFHRows(raw []json.RawMessage, err error) ([]gin.H, error) {
 	if err != nil {

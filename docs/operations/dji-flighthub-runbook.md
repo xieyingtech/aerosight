@@ -56,6 +56,12 @@
 
 禁止把 HTTP 200、业务受理、outbox completed 或 Worker 成功消费单独解释为飞行、直播、建模或删除已经最终成功。
 
+### 设备维护结果确认
+
+RTK 标定、中继对频或项目绑定修改受理 15 分钟后仍无确认记录，后台将任务标为「结果待核实」。项目 owner 或 admin 核对司空或现场记录后，可在连接器的「受控操作」中选择「确认结果」，填写成功或失败及说明。确认只更新 AeroSight 记录。
+
+自动化客户端可调用 `POST /api/projects/{projectId}/connectors/dji-flighthub/{connectorId}/device-admin-actions/{jobId}/confirm`，请求体为 `{"outcome":"succeeded","note":"已在司空核对该设备的操作结果。"}`。失败结果使用 `failed`，说明限 500 字符，请勿填写凭据。确认成功返回 HTTP 200。任务已确认或不在指定连接器的可确认范围时返回 HTTP 409。
+
 ## 5. Token 与主密钥轮换
 
 ### 组织 Token

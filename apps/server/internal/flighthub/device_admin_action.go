@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"aerosight/server/internal/connector"
 	"aerosight/server/internal/credentials"
+	"aerosight/server/internal/database/sqlcgen"
 	"aerosight/server/internal/outbox"
 )
 
@@ -69,6 +71,23 @@ func NewDeviceAdminActionHandler(db *sql.DB, client DeviceAdminClient, resolver 
 		return nil, errors.New("FlightHub device admin dependencies are required")
 	}
 	return &DeviceAdminActionHandler{db: db, client: client, resolver: resolver, authSecret: authSecret}, nil
+}
+
+func RunDeviceAdminResultExpiry(ctx context.Context, db *sql.DB, onError func(error)) error {
+	queries := sqlcgen.New(db)
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		if _, err := queries.FHDeviceAdminExpireAccepted(ctx); err != nil && ctx.Err() == nil {
+			onError(err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+	}
+	return nil
 }
 
 var deviceAdminPolicies = map[string]struct{ capability, feature, actionCode string }{

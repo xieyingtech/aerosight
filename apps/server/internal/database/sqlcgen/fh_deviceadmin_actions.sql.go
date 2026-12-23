@@ -82,6 +82,47 @@ func (q *Queries) FHDeviceAdminAuthorize(ctx context.Context, arg FHDeviceAdminA
 	return items, nil
 }
 
+const fHDeviceAdminConfirm = `-- name: FHDeviceAdminConfirm :execrows
+update connector_jobs
+set status=$1::text,
+    last_error_code=case when $1::text='failed' then 'operator_confirmed_failure' end,
+    unknown_at=null, completed_at=now(), updated_at=now(),
+    result_json=result_json || jsonb_build_object(
+        'final',true,'confirmationSource','operator','confirmedByUserId',$2::int,
+        'confirmedAt',now(),'confirmationNote',$3::text
+    )
+where job_type='device-admin' and project_id=$4 and team_id=$5
+  and connector_instance_id=$6 and id=$7::uuid
+  and action_kind in ('rtk-calibrate','relay-pair','active-project-update')
+  and (status='accepted' or (status='blocked' and last_error_code='result_confirmation_timeout'))
+`
+
+type FHDeviceAdminConfirmParams struct {
+	Outcome             string    `json:"outcome"`
+	ActorUserID         int32     `json:"actor_user_id"`
+	Note                string    `json:"note"`
+	ProjectID           int32     `json:"project_id"`
+	TeamID              int32     `json:"team_id"`
+	ConnectorInstanceID int64     `json:"connector_instance_id"`
+	ID                  uuid.UUID `json:"id"`
+}
+
+func (q *Queries) FHDeviceAdminConfirm(ctx context.Context, arg FHDeviceAdminConfirmParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, fHDeviceAdminConfirm,
+		arg.Outcome,
+		arg.ActorUserID,
+		arg.Note,
+		arg.ProjectID,
+		arg.TeamID,
+		arg.ConnectorInstanceID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const fHDeviceAdminEnqueue = `-- name: FHDeviceAdminEnqueue :exec
 insert into outbox_events(project_id,team_id,event_id,event_type,aggregate_type,aggregate_id,payload_json,max_attempts) values($1,$2,$3,'flighthub.device_admin.requested','connector_device_admin_job',$4,$5,8) on conflict(event_id) do nothing
 `
@@ -144,6 +185,24 @@ func (q *Queries) FHDeviceAdminExisting(ctx context.Context, arg FHDeviceAdminEx
 		return nil, err
 	}
 	return items, nil
+}
+
+const fHDeviceAdminExpireAccepted = `-- name: FHDeviceAdminExpireAccepted :execrows
+update connector_jobs
+set status='blocked', last_error_code='result_confirmation_timeout',
+    unknown_at=now(), completed_at=now(), updated_at=now(),
+    result_json=result_json || jsonb_build_object('confirmationTimedOutAt',now())
+where job_type='device-admin' and status='accepted'
+  and action_kind in ('rtk-calibrate','relay-pair','active-project-update')
+  and updated_at <= now()-interval '15 minutes'
+`
+
+func (q *Queries) FHDeviceAdminExpireAccepted(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, fHDeviceAdminExpireAccepted)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const fHDeviceAdminInsert = `-- name: FHDeviceAdminInsert :one

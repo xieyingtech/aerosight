@@ -64,6 +64,7 @@ func (s *Server) flightHubRoutes() {
 		group.GET("/:connectorId/"+kind+"-actions", s.fhGovernedAction(kind))
 		group.POST("/:connectorId/"+kind+"-actions", s.fhGovernedAction(kind))
 	}
+	group.POST("/:connectorId/device-admin-actions/:jobId/confirm", s.fhConfirmDeviceAdminResult)
 	group.GET("/:connectorId/management-actions", s.fhMemberAction)
 	group.PUT("/:connectorId/management-actions", s.fhMemberAction)
 	group.POST("/:connectorId/management-actions", s.fhMemberAction)

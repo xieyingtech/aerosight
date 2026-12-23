@@ -90,8 +90,10 @@ type Querier interface {
 	FHControlledCapabilities(ctx context.Context, arg FHControlledCapabilitiesParams) ([]json.RawMessage, error)
 	FHControlledJobs(ctx context.Context, arg FHControlledJobsParams) ([]json.RawMessage, error)
 	FHDeviceAdminAuthorize(ctx context.Context, arg FHDeviceAdminAuthorizeParams) ([]json.RawMessage, error)
+	FHDeviceAdminConfirm(ctx context.Context, arg FHDeviceAdminConfirmParams) (int64, error)
 	FHDeviceAdminEnqueue(ctx context.Context, arg FHDeviceAdminEnqueueParams) error
 	FHDeviceAdminExisting(ctx context.Context, arg FHDeviceAdminExistingParams) ([]json.RawMessage, error)
+	FHDeviceAdminExpireAccepted(ctx context.Context) (int64, error)
 	FHDeviceAdminInsert(ctx context.Context, arg FHDeviceAdminInsertParams) (FHDeviceAdminInsertRow, error)
 	FHDeviceAdminRead(ctx context.Context, arg FHDeviceAdminReadParams) ([]json.RawMessage, error)
 	FHExpireReadCapabilities(ctx context.Context, arg FHExpireReadCapabilitiesParams) error
